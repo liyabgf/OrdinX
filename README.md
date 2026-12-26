@@ -32,6 +32,18 @@ Make a 20-second cue sheet, change the controls, then throw the panel away. Can 
 
 ![Rain Radio · 雨声占比与三个预设 / Slider and presets](docs/demo/preview.gif)
 
+## 今天还需要拐杖吗？ / When does scaffolding help?
+
+我们预期大语言模型会越来越强，所以希望人和智能体能在需要时加上具体流程，不再需要时就撤掉。**今天的模型可能还需要这根拐杖。**
+
+在另一次 DS1214 实测中，按首次交齐文件且只回复指定一行计算，DSH 做到了 15/24，OrdinX 开启自主空间为 6/24，关闭为 8/24。只看三张表是否正确，开启组则是 22/24，DSH 为 21/24。较弱的模型可能更受益于明确的步骤，但这次比较没有单独检验这个解释。
+
+We expect LLMs to keep improving. We want people and agents to add a workflow when it helps and retire it when it no longer does. **Today’s models may still need that scaffolding.**
+
+In a separate DS1214 test, DSH delivered the required files and only the requested one-line reply on the first attempt in 15/24 batches. OrdinX did so in 6/24 with agent space on and 8/24 with it off. On table accuracy alone, OrdinX with space on scored 22/24 versus 21/24 for DSH. Less capable models may benefit more from explicit steps, but this comparison did not isolate that effect.
+
+[DS1214 实测与缓存数据 / Results and cache data](docs/study/ds1214.md) · OrdinX 尚未针对提示缓存优化，服务上报的缓存占比差异尚未做受控验证。We haven’t optimized OrdinX for prompt caching or verified the reported gap under controlled conditions.
+
 ## 同一模型标识，不同工作方式 / Same reported model, different harnesses
 
 [CODEX 组织并参测的三轮交付对照 / Three cases organized by CODEX, also a participant](docs/study/README.md) · [用量汇总 / Usage CSV](docs/study/usage.csv)
