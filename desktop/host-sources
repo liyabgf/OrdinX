@@ -1,0 +1,12 @@
+#!/bin/sh
+# Run from the checkout root. Legacy view fixtures never ship.
+set -eu
+for file in desktop/*.swift; do
+    test -f "$file"
+    printf '%s\n' "$file"
+done
+case "${1:-}" in
+    '') ;;
+    --legacy-views) printf '%s\n' tests/legacy/*.swift ;;
+    *) exit 2 ;;
+esac

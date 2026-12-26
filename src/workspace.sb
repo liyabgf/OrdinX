@@ -1,0 +1,18 @@
+(version 1)
+(deny default)
+(import "system.sb")
+(deny network*)
+(allow process-fork process-exec sysctl-read)
+(allow file-read* (subpath "/bin") (subpath "/usr/bin")
+  (subpath "/usr/lib") (subpath "/usr/share") (subpath "/System/Library")
+  (literal "/dev/null") (literal "/dev/urandom") (subpath (param "WORK")) (subpath (param "VERSIONS")))
+; The sh selector and Python's realpath need metadata only, not directory contents.
+(allow file-read-metadata
+  (literal "/private/var/select/sh")
+  (literal "/Library")
+  (literal "/Library/Developer")
+  (literal "/Library/Developer/CommandLineTools")
+  (literal "/Library/Developer/CommandLineTools/Library")
+  (literal "/Library/Developer/CommandLineTools/Library/Frameworks"))
+(allow file-read* (subpath (param "PYTHON")))
+(allow file-write* (subpath (param "WORK")) (literal "/dev/null"))

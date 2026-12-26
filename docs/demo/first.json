@@ -1,0 +1,8 @@
+{
+  "title": "雨声电台 · Rain Radio",
+  "body": [
+    {"type":"dot", "id":"rain", "color":"teal", "size":86},
+    {"type":"slider", "id":"rain", "text":"雨声占比 · Rain"}
+  ],
+  "values": {"rain":"80"}
+}

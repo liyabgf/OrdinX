@@ -1,0 +1,13 @@
+{
+  "title": "雨声电台 · Rain Radio",
+  "body": [
+    {"type":"dot", "id":"rain", "color":"teal", "size":86},
+    {"type":"slider", "id":"rain", "text":"雨声占比 · Rain"},
+    {"type":"row", "body":[
+      {"type":"button", "id":"rain", "text":"旁白为主 · Voice", "set":"25"},
+      {"type":"button", "id":"rain", "text":"对半 · Half", "set":"50"},
+      {"type":"button", "id":"rain", "text":"雨声为主 · Rain", "set":"75"}
+    ]}
+  ],
+  "values": {"rain":"35"}
+}

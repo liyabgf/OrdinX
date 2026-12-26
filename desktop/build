@@ -1,0 +1,85 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+umask 077
+command -v cargo >/dev/null || { echo 'OrdinX: Cargo not found. Install current stable Rust and restart Terminal. See README.md.' >&2; exit 2; }
+minimum=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' desktop/Info.plist)
+version_at_least(){
+    awk -F. -v have="$1" -v need="$2" 'BEGIN{
+        split(have,h); split(need,n)
+        for(i=1;i<=3;i++){a=h[i]+0;b=n[i]+0;if(a>b)exit 0;if(a<b)exit 1}
+        exit 0
+    }'
+}
+current=$(sw_vers -productVersion)
+version_at_least "$current" "$minimum" || {
+    echo "OrdinX: macOS $minimum or newer is required (current $current)." >&2
+    exit 2
+}
+export MACOSX_DEPLOYMENT_TARGET="$minimum"
+# Cargo can reuse a binary linked for another minimum when only the environment changes.
+swift_target="$(uname -m)-apple-macosx$minimum"
+swift_tmp=${TMPDIR:-/tmp/}
+export CARGO_TARGET_DIR="$PWD/.local/target-macos-$minimum" TMPDIR="$PWD/.local/tmp/"
+release=${1:-}
+case "$release" in
+    --release) sh desktop/release ready; identity=-;;
+    --test) identity=-;;
+    '') identity=-;;
+    *) echo 'usage: sh desktop/build [--release|--test]' >&2; exit 2;;
+esac
+if [ "$identity" != - ]; then
+    case "$identity" in
+        *[!0123456789abcdefABCDEF]*|'') echo 'Expected code signing certificate SHA-1 fingerprint' >&2; exit 2;;
+    esac
+    [ "${#identity}" = 40 ] || { echo 'Expected 40 hex digits' >&2; exit 2; }
+elif [ "$release" != --release ]; then
+    echo 'OrdinX: ad hoc build; macOS privacy grants may not survive updates.' >&2
+fi
+app="$PWD/OrdinX.app/Contents"
+if [ -e "$PWD/OrdinX.app" ] || [ -L "$PWD/OrdinX.app" ]; then
+    if [ "$release" = --release ] || [ -L "$PWD/OrdinX.app" ] || ! codesign -dv "$PWD/OrdinX.app" 2>&1 | grep -q '^Signature=adhoc$'; then
+        echo 'OrdinX: 不覆盖已有正式包或未知应用，请在干净的构建目录中运行。' >&2
+        exit 2
+    fi
+fi
+if [ "$release" = --release ]; then
+    mkdir -p "$TMPDIR"
+    scratch=$(mktemp -d "$TMPDIR/build.XXXXXXXX")
+    trap 'rm -rf "$scratch"' EXIT
+    app="$scratch/OrdinX.app/Contents"
+fi
+mkdir -p "$app/MacOS" "$app/Resources" "$TMPDIR"
+cargo build --locked --offline --bin ordinx
+cp "$CARGO_TARGET_DIR/debug/ordinx" "$app/MacOS/ox-core"
+TMPDIR="$swift_tmp" swiftc -target "$swift_target" -swift-version 5 -module-cache-path "$PWD/.local/modules" desktop/monitor/main.swift -o "$app/MacOS/ox-monitor"
+TMPDIR="$swift_tmp" swiftc -target "$swift_target" -swift-version 5 -module-cache-path "$PWD/.local/modules" -parse-as-library -DPROJECT_CLIENT desktop/MessageKeys.swift desktop/ProjectWire.swift desktop/SharedStyle.swift desktop/SelectableText.swift desktop/ReplyView.swift desktop/client/*.swift -o "$app/MacOS/ox-project"
+TMPDIR="$swift_tmp" swiftc -target "$swift_target" -swift-version 5 -module-cache-path "$PWD/.local/modules" -parse-as-library desktop/MessageKeys.swift desktop/PanelWire.swift desktop/WorkerLaunch.swift desktop/WorkerChannel.swift desktop/panel/*.swift -o "$app/MacOS/ox-panel"
+host_sources=$(sh desktop/host-sources)
+set --
+while IFS= read -r file; do set -- "$@" "$file"; done <<EOF
+$host_sources
+EOF
+TMPDIR="$swift_tmp" swiftc -target "$swift_target" -swift-version 5 -module-cache-path "$PWD/.local/modules" -parse-as-library "$@" -o "$app/MacOS/OrdinX"
+TMPDIR="$swift_tmp" swiftc -target "$swift_target" -swift-version 5 -module-cache-path "$PWD/.local/modules" desktop/worker/main.swift -o "$app/MacOS/ox-program"
+for name in OrdinX ox-core ox-monitor ox-project ox-panel ox-program; do
+    actual=$(otool -l "$app/MacOS/$name" | awk '$1=="minos" {print $2}')
+    if [ "$actual" != "$minimum" ]; then
+        echo "OrdinX: $name minos '$actual', expected $minimum" >&2
+        exit 2
+    fi
+done
+cp desktop/worker/program.sb "$app/Resources/"
+cp desktop/Assets/Ordin.icns desktop/Assets/Badge.png "$app/Resources/"
+cp desktop/Info.plist "$app/Info.plist"
+if [ "$release" = --release ]; then
+    sh desktop/release sign "$scratch/OrdinX.app" "$PWD/OrdinX.app"
+    exit 0
+fi
+# Sign inside out. Never retry a failed certificate signing with ad hoc.
+for helper in ox-core ox-monitor ox-project ox-panel ox-program; do
+    codesign --force --sign "$identity" "$app/MacOS/$helper"
+done
+codesign --force --sign "$identity" "$PWD/OrdinX.app"
+codesign --verify --strict --deep "$PWD/OrdinX.app"
+codesign -d -r- "$PWD/OrdinX.app"

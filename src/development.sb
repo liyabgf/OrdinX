@@ -1,0 +1,18 @@
+(version 1)
+(deny default)
+(import "system.sb")
+(deny network*)
+(allow process-fork process-exec sysctl-read)
+(allow file-read*
+    (subpath "/bin") (subpath "/usr/bin") (subpath "/usr/lib") (subpath "/usr/share")
+    (subpath "/System/Library") (subpath "/Library/Developer/CommandLineTools")
+    (literal "/dev/null") (literal "/dev/urandom") (literal "/dev/random")
+    (subpath (param "KIT")) (subpath (param "LAB")))
+(allow file-read-metadata (literal "/") (literal "/private") (literal "/private/tmp")
+    (literal "/Library") (literal "/Library/Developer") (literal "/usr") (literal "/private/var/select/sh"))
+(allow file-write* (subpath (param "LAB")) (literal "/dev/null"))
+(allow network-bind network-inbound (local ip "localhost:*"))
+(allow network-outbound (remote ip "localhost:*"))
+
+(allow file-read* (literal "/private/etc/ssl/openssl.cnf") (literal "/private/etc/hosts") (literal "/private/etc/protocols") (literal "/private/etc/services"))
+(allow mach-lookup (global-name "com.apple.windowserver.active") (global-name "com.apple.windowserver") (global-name "com.apple.fonts") (global-name "com.apple.FontObjectsServer") (global-name "com.apple.coreservices.launchservicesd") (global-name "com.apple.lsd.mapdb"))

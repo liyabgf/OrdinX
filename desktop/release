@@ -1,0 +1,85 @@
+#!/bin/sh
+# Run only on reviewed, local release candidates, before first launch.
+set -eu
+umask 077
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export LC_ALL=C
+profile="$HOME/Library/Application Support/OrdinX-Public-Signing"
+fail(){ echo "OrdinX: $*" >&2; exit 2; }
+valid(){
+    case "$fingerprint" in *[!0-9a-fA-F]*) fail '证书指纹格式错误';; esac
+    [ "${#fingerprint}" = 40 ] || fail '需要 40 位证书 SHA-1 指纹'
+    case "$bundle" in ''|*[!a-zA-Z0-9.-]*|.*|*.|*..*) fail '应用标识格式错误';; esac
+}
+available(){
+    security find-identity -v -p codesigning | awk -v f="$fingerprint" 'toupper($2)==toupper(f){ok=1} END{exit !ok}' || fail '未找到选定的有效代码签名身份；不会改用临时签名'
+}
+case ${1:-} in
+    setup)
+        [ ! -e "$profile/identity" ] || fail '身份已固定，未覆盖。用 check 核验最终应用。'
+        fingerprint=${2:-}; bundle=${3:-local.ordinx.public}
+        if [ -z "$fingerprint" ]; then
+            security find-identity -v -p codesigning
+            printf '选择本人用于 OrdinX 的代码签名身份，粘贴上面的 40 位指纹（回车取消）：' >&2
+            read -r fingerprint || exit 2
+            [ -n "$fingerprint" ] || exit 2
+        fi
+        valid; available
+        mkdir -p "$profile"
+        (set -C; printf '%s\n%s\n' "$fingerprint" "$bundle" > "$profile/identity") || fail '配置已存在，未覆盖'
+        echo "已固定 $bundle · $fingerprint"; exit 0;;
+    check|sign|ready) ;;
+    *) fail 'setup 指纹 [应用标识] | ready | sign 待发布.app 新目录/OrdinX.app | check 最终.app';;
+esac
+[ -f "$profile/identity" ] || fail '请先运行 sh desktop/release setup 证书指纹'
+{ read -r fingerprint; read -r bundle; } < "$profile/identity" || fail '签名配置不完整'
+valid
+if [ "$1" = ready ]; then available; exit 0; fi
+[ -d "${2:-}" ] || fail '找不到应用'
+app=$(cd "$2" && pwd -P)
+helpers='ox-core ox-monitor ox-project ox-panel ox-program'
+inspect(){
+    [ -z "$(find "$app" -type l -print)" ] || fail '包内不应含符号链接'
+    [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable'  "$app/Contents/Info.plist")" = OrdinX ] || fail '不是 OrdinX'
+    for name in OrdinX $helpers; do
+        [ -x "$app/Contents/MacOS/$name" ] || fail "缺少 $name"
+    done
+}
+inspect
+if [ "$1" = sign ]; then
+    available
+    [ "$#" = 3 ] && [ "${3##*/}" = OrdinX.app ] || fail '目标应为新的 OrdinX.app'
+    parent=$(cd "$(dirname "$3")" && pwd -P)
+    case "$parent/" in "$app/"*) fail '不能输出到源应用内';; esac
+    dest="$parent/OrdinX.app"
+    [ ! -e "$dest" ] && [ ! -L "$dest" ] || fail '不会覆盖已有应用'
+    stage=$(mktemp -d "$parent/.ordinx.XXXXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+    ditto "$app" "$stage/OrdinX.app"
+    app="$stage/OrdinX.app"
+    inspect
+    /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $bundle" "$app/Contents/Info.plist"
+    for name in $helpers; do codesign -f -s "$fingerprint" "$app/Contents/MacOS/$name"; done
+    codesign -f -s "$fingerprint" "$app"
+fi
+[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = "$bundle" ] || fail '最终应用标识不匹配'
+leaf="certificate leaf = H\"$fingerprint\""
+for name in $helpers; do codesign --verify --strict -R="$leaf" "$app/Contents/MacOS/$name"; done
+codesign --verify --strict --deep "$app"
+codesign --verify --strict -R="identifier \"$bundle\" and $leaf" "$app"
+dr=$(codesign -d -r- "$app" 2>&1 | sed -n 's/^[#[:space:]]*designated[[:space:]]*=>[[:space:]]*//p')
+case "$dr" in ''|*cdhash*) fail '未取得稳定的指定要求';; esac
+codesign --verify --strict -R="$dr" "$app"
+if [ -f "$profile/requirement" ]; then
+    [ "$(cat "$profile/requirement")" = "$dr" ] || fail '指定要求较首次发布改变，请核对打包流程'
+elif [ "$1" = sign ]; then
+    (set -C; printf '%s\n' "$dr" > "$profile/requirement")
+else
+    fail '尚无正式签名基线，请先用 sign 生成首版'
+fi
+if [ "$1" = sign ]; then
+    [ ! -e "$dest" ] && [ ! -L "$dest" ] || fail '输出路径已被占用'
+    mv "$app" "$dest"
+    echo "已生成 $dest"
+fi
+echo "签名核验通过（非系统授权检测）：$dr"

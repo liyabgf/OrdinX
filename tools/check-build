@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+fail(){ echo "OrdinX: $*" >&2; exit 2; }
+[ "$(uname -s)" = Darwin ] || fail 'The desktop app requires macOS.'
+minimum=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' desktop/Info.plist) || fail 'Cannot read the deployment target.'
+version_at_least(){
+    awk -F. -v have="$1" -v need="$2" 'BEGIN{
+        split(have,h); split(need,n)
+        for(i=1;i<=3;i++){a=h[i]+0;b=n[i]+0;if(a>b)exit 0;if(a<b)exit 1}
+        exit 0
+    }'
+}
+current=$(sw_vers -productVersion)
+version_at_least "$current" "$minimum" || fail "macOS $minimum or newer is required (current $current)."
+echo "OrdinX: deployment target $minimum (current macOS $current)"
+xcrun --sdk macosx --show-sdk-version || fail 'Install Apple Command Line Tools (xcode-select --install) or select a working Xcode.'
+swiftc --version || fail 'Check the selected Apple developer tools.'
+rustc -V || fail 'Install stable Rust (https://rustup.rs/) and restart Terminal.'
+cargo -V || fail 'Check Cargo on PATH.'
+host=$(rustc -vV | sed -n 's/^host: //p')
+case "$host" in *-apple-darwin) ;; *) fail 'Use a native macOS Rust toolchain.';; esac
+cargo metadata --locked --offline --format-version 1 --filter-platform "$host" >/dev/null || fail "Check Rust version and dependency cache. To fetch online: cargo fetch --locked --target $host"
+echo "OrdinX: offline dependency metadata OK ($host). Compilation and runtime not tested."

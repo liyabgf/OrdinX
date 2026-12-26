@@ -1,0 +1,8 @@
+(version 1)
+(deny default)
+(import "system.sb")
+(deny network*)
+(allow process-exec (literal (param "BIN")))
+(allow sysctl-read)
+(allow file-read* (literal (param "BIN")) (subpath "/System/Library") (subpath "/usr/lib") (literal "/dev/urandom") (literal "/dev/null"))
+(allow file-write* (literal "/dev/null"))

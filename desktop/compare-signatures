@@ -1,0 +1,29 @@
+#!/bin/sh
+# Read-only: check two reviewed releases against the owner's baseline and each other.
+set -eu
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
+fail(){ echo "OrdinX: $*" >&2; exit 2; }
+[ "$#" = 2 ] || fail '用法：sh desktop/compare-signatures A/OrdinX.app B/OrdinX.app'
+a=$(cd "$1" && pwd -P)
+b=$(cd "$2" && pwd -P)
+[ "$a" != "$b" ] || fail '两个路径指向同一个应用'
+release=$(dirname "$0")/release
+for app in "$a" "$b"; do sh "$release" check "$app"; done
+requirement(){
+    info=$(codesign -d -r- "$1" 2>&1) || fail '读取指定要求失败'
+    dr=$(printf '%s\n' "$info" | sed -n 's/^[#[:space:]]*designated[[:space:]]*=>[[:space:]]*//p')
+    case "$dr" in ''|*cdhash*) fail "指定要求不稳定：$1";; esac
+    printf '%s\n' "$dr"
+}
+hash(){ codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'; }
+ha=$(hash "$a"); hb=$(hash "$b")
+[ -n "$ha" ] && [ -n "$hb" ] && [ "$ha" != "$hb" ] || fail '未确认主应用 CDHash 不同'
+for name in OrdinX ox-core ox-monitor ox-project ox-panel ox-program; do
+    x=$a; y=$b
+    if [ "$name" != OrdinX ]; then x=$a/Contents/MacOS/$name; y=$b/Contents/MacOS/$name; fi
+    first=$(requirement "$x"); second=$(requirement "$y")
+    codesign --verify --strict -R="$first" "$y"
+    codesign --verify --strict -R="$second" "$x"
+    echo "$name 双向验证通过"
+done
+printf 'A: %s\nB: %s\n签名兼容。未检测系统权限。\n' "$ha" "$hb"
