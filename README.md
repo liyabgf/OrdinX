@@ -8,6 +8,16 @@ Pre-release. Use a disposable Mac account. Models, subscriptions, secrets and th
 
 深色开环与金色圆点图标由 Codex 为 OrdinX 设计。 / Codex designed the dark open ring and gold dot icon for OrdinX.
 
+OrdinX 是一个让人和个人 AI 智能体长期协作的 macOS 工作环境。我们希望，换一种界面，甚至换一款软件，你都能找回自己的智能体，接着昨天的工作往下做。
+
+**如果有一天，AI OS 本身就能让我们这样工作，OrdinX 这样的独立应用也许就不再需要了。**
+
+OrdinX is a macOS environment for working with a personal AI agent over time. We want you to be able to change interfaces, even switch apps, and pick up where you left off with your agent.
+
+**If an AI operating system makes that possible on its own, there may be no need for a separate app like OrdinX.**
+
+[从 Harness 到 AI OS：我们还需要 OrdinX 吗？](docs/philosophy/stronger.zh-CN.md) · [From harnesses to AI operating systems: Will we still need OrdinX?](docs/philosophy/stronger.md)
+
 [我们为什么创造 OrdinX](docs/philosophy/why.zh-CN.md) · [Why We Built OrdinX](docs/philosophy/why.md)
 
 ## 雨声电台 / Rain Radio
